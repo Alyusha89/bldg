@@ -16,8 +16,8 @@
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{margin:0;background:#FAF7F2;color:#2B241E;font-family:-apple-system,"SF Arabic","Geeza Pro",Tahoma,sans-serif;-webkit-text-size-adjust:100%}
 body{padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 110px)}
-#tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);background:#fff;border-top:2px solid #7D6450;z-index:5}
-#tabs button{font:inherit;font-size:22px;font-weight:700;min-height:60px;border-radius:14px;border:2px solid #D9CBB9;background:#fff;color:#3E2F22}
+#tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);background:#fff;border-top:2px solid #7D6450;z-index:5}
+#tabs button{font:inherit;font-size:20px;font-weight:700;min-height:60px;border-radius:14px;border:2px solid #D9CBB9;background:#fff;color:#3E2F22}
 #tabs button.on{background:#7D6450;border-color:#7D6450;color:#fff}
 .wrap{max-width:760px;margin:0 auto;display:grid;gap:16px;font-size:19px;line-height:1.6}
 h1{margin:0;font-size:26px;color:#7D6450}h2{margin:0 0 12px;font-size:22px}h3{margin:14px 0 6px;font-size:19px}p{margin:0}
@@ -77,7 +77,7 @@ th{font-size:15px;color:#6E645B;background:#FAF7F2}td:first-child{font-weight:70
   <div id="err"></div>
 </div>
 <div id="app" class="wrap" hidden></div>
-<nav id="tabs" hidden><button data-t="">الرئيسية</button><button data-t="rent">الإيجارات</button></nav>
+<nav id="tabs" hidden><button data-t="">الرئيسية</button><button data-t="rent">البنايات</button><button data-t="all">المجموع</button></nav>
 <script>
 const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const ym=s=>{const[y,m]=String(s).split('-');return MN[+m-1]+' '+y};
@@ -92,7 +92,7 @@ async function load(){const r=await fetch('data.enc?'+Date.now(),{cache:'no-stor
 async function decrypt(enc,raw){const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function derive(pw,enc){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(enc.salt),iterations:enc.iter,hash:'SHA-256'},base,256)}
 
-let D,ENC;const APPV='20261208153858';
+let D,ENC;const APPV='20261208154617';
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 async function faceOK(){const id=localStorage.getItem('fid');if(!id)return true;
   try{await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:b64(id)}],userVerification:'required',timeout:60000}});return true}catch(e){return false}}
@@ -104,7 +104,8 @@ async function start(){
   try{ENC=await load()}catch(e){document.body.textContent='ما قدرت أحمل البيانات. تأكد من النت وجرب مرة ثانية.';return}
   const saved=localStorage.getItem('bk');
   if(saved){try{D=await decrypt(ENC,b64(saved))}catch(e){localStorage.removeItem('bk');localStorage.removeItem('fid');localStorage.removeItem('fidno');D=null}}
-  if(D&&!localStorage.getItem('fid'))return render();
+  localStorage.removeItem('fid');localStorage.setItem('fidno','1');
+  if(D)return render();
   showLock();
 }
 function showLock(){
@@ -179,7 +180,8 @@ function render(){
   if(r==='con')return conView(A,v);
   tabs(r);
   if(r==='rent')return rentView(A);
-  picker(A);faceOffer(A);
+  if(r==='all')return allView(A);
+  picker(A);
   const R=s.find(q=>q.month===st.month);
   flow(A,[['الإيجار المستلم',R.total_rent],['ناقص مصاريف المباني',R.building_expenses],['ناقص الاحتياطي في البنك',R.reserve],['ناقص سحوبات المالك',R.boss_expenses]],'صافي المدخول، '+ym(st.month),R.net_withdrawable);
   const x=X();
@@ -191,7 +193,7 @@ function render(){
   fs.append(fl);A.append(fs);
   foot(A);
 }
-function tabs(r){const T=document.getElementById('tabs');T.hidden=false;const cur=(r==='rent'||r==='b'||r==='y')?'rent':'';
+function tabs(r){const T=document.getElementById('tabs');T.hidden=false;const cur=(r==='rent'||r==='b')?'rent':((r==='all'||r==='y')?'all':'');
   T.querySelectorAll('button').forEach(b=>{b.className=b.dataset.t===cur?'on':'';b.onclick=()=>{location.hash=b.dataset.t;if(!b.dataset.t)render()}})}
 function rentView(A){
   picker(A);const x=X();
@@ -199,11 +201,27 @@ function rentView(A){
   const bl=h('div','bl');
   D.buildings.filter(q=>q.month===st.month).sort((a,b)=>b.rent-a.rent).forEach(q=>bigBtn(bl,q.building,fmt(q.net),()=>go('b='+encodeURIComponent(q.building)),x.arrears.some(a=>a.building===q.building)));
   bs.append(bl);A.append(bs);
-  const Y=years();const ys=h('section','card');ys.append(h('h2',null,'مجموع كل سنة'));
-  const yl=h('div','bl');
+  foot(A);
+}
+function allView(A){
+  const s=S();const x=X();const T=k=>+s.reduce((a,q)=>a+(+q[k]||0),0).toFixed(3);
+  const from=ym(s[0].month),to=ym(s[s.length-1].month);
+  flow(A,[['الإيجار المستلم',T('total_rent')],['ناقص مصاريف المباني',T('building_expenses')],['ناقص الاحتياطي في البنك',T('reserve')],['ناقص سحوبات المالك',T('boss_expenses')]],'صافي المدخول، '+(from===to?from:'من '+from+' لين '+to),T('net_withdrawable'));
+  const Y=years();const ys=h('section','card');ys.append(h('h2',null,'كل سنة'));const yl=h('div','bl');
   Object.values(Y).sort((a,b)=>b.y.localeCompare(a.y)).forEach(o=>{const b=h('button','bb yb');b.append(h('span','n',o.y+(o.n<12?' ('+o.n+(o.n==1?' شهر':' أشهر')+')':'')));
     const g=h('span','yg');g.append(h('span',null,'المدخول '+fmt(+o.rent.toFixed(3))),h('span',null,'المصاريف '+fmt(+o.exp.toFixed(3))),h('span','yn','الصافي '+fmt(+o.net.toFixed(3))));b.append(g);b.onclick=()=>go('y='+o.y);yl.append(b)});
-  ys.append(yl);A.append(ys);foot(A);
+  ys.append(yl);A.append(ys);
+  const bs=h('section','card');bs.append(h('h2',null,'البنايات، كل الفترة'));
+  const g=group(D.buildings,'building');const sum=(rs,f)=>+rs.reduce((a,q)=>a+(+q[f]||0),0).toFixed(3);
+  Object.entries(g).sort((a,b)=>sum(b[1],'rent')-sum(a[1],'rent')).forEach(([n,rs])=>{
+    const c=h('div','con');c.append(h('div','cn',n));
+    const r1=h('div','fr');r1.append(h('span',null,'الإيجار'),h('b',null,fmt(sum(rs,'rent'))));
+    const r2=h('div','fr');r2.append(h('span',null,'صافي المدخول'),h('b',null,fmt(sum(rs,'net'))));
+    const v=(D.values.find(q=>q.building===n)||{}).value;const r3=h('div','fr');
+    if(v){const months=new Set(rs.map(q=>q.month)).size;r3.append(h('span',null,'العائد السنوي'),h('b',null,(sum(rs,'rent')/months*12/v*100).toFixed(1)+'%'))}
+    else r3.append(h('span',null,'العائد'),h('span','mut','بانتظار قيمة البناية'));
+    c.append(r1,r2,r3);bs.append(c)});
+  A.append(bs);foot(A);
 }
 function years(){const Y={};S().forEach(r=>{const y=r.month.slice(0,4);const o=Y[y]||(Y[y]={y,n:0,rent:0,exp:0,res:0,boss:0,net:0});o.n++;o.rent+=+r.total_rent||0;o.exp+=+r.building_expenses||0;o.res+=+r.reserve||0;o.boss+=+r.boss_expenses||0;o.net+=+r.net_withdrawable||0});return Y}
 function yearView(A,y){
