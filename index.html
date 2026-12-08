@@ -57,7 +57,7 @@ th{font-size:15px;color:#6E645B;background:#FAF7F2}td:first-child{font-weight:70
 #lock{min-height:90vh;display:grid;place-content:center;gap:14px;text-align:center;padding:20px}
 #lock img{width:110px;height:110px;border-radius:24px;margin:0 auto}
 #lock input{font:inherit;font-size:20px;padding:14px;border-radius:12px;border:1.5px solid #B9A58F;width:280px;text-align:center;direction:ltr}
-#lock button{font:inherit;font-size:20px;font-weight:700;padding:14px;border-radius:12px;border:0;background:#7D6450;color:#fff}
+#lock button,.fbtn{font:inherit;font-size:20px;font-weight:700;padding:14px;border-radius:12px;border:0;background:#7D6450;color:#fff}
 #err{color:#B3261E;font-size:17px;min-height:1.4em}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .foot button{font:inherit;font-size:16px;background:none;border:1px solid #D9CBB9;border-radius:10px;padding:8px 14px;color:#6E645B}
@@ -69,6 +69,7 @@ th{font-size:15px;color:#6E645B;background:#FAF7F2}td:first-child{font-weight:70
   <h2 style="margin:0">بنايات الشاهين</h2>
   <input id="pw" type="password" autocomplete="current-password" placeholder="كلمة السر">
   <button id="go">افتح</button>
+  <button id="face" hidden>افتح ببصمة الوجه</button>
   <div id="err"></div>
 </div>
 <div id="app" class="wrap" hidden></div>
@@ -86,20 +87,46 @@ async function load(){const r=await fetch('data.enc?'+Date.now(),{cache:'no-stor
 async function decrypt(enc,raw){const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function derive(pw,enc){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(enc.salt),iterations:enc.iter,hash:'SHA-256'},base,256)}
 
-let D,ENC;
+let D,ENC;const APPV='20261208152306';
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+async function faceOK(){const id=localStorage.getItem('fid');if(!id)return true;
+  try{await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:b64(id)}],userVerification:'required',timeout:60000}});return true}catch(e){return false}}
+async function faceSetup(){try{const c=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'الشاهين'},user:{id:rnd(16),name:'owner',displayName:'الشاهين'},
+  pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
+  localStorage.setItem('fid',ub64(c.rawId));return true}catch(e){return false}}
+async function canFace(){try{return !!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}}
 async function start(){
   try{ENC=await load()}catch(e){document.body.textContent='ما قدرت أحمل البيانات. تأكد من النت وجرب مرة ثانية.';return}
   const saved=localStorage.getItem('bk');
-  if(saved){try{D=await decrypt(ENC,b64(saved));return render()}catch(e){localStorage.removeItem('bk')}}
+  if(saved){try{D=await decrypt(ENC,b64(saved))}catch(e){localStorage.removeItem('bk');localStorage.removeItem('fid');D=null}}
+  if(D&&!localStorage.getItem('fid'))return render();
   showLock();
 }
 function showLock(){
   const L=document.getElementById('lock');L.hidden=false;
-  const pw=document.getElementById('pw'),go=document.getElementById('go'),err=document.getElementById('err');
+  const pw=document.getElementById('pw'),go=document.getElementById('go'),err=document.getElementById('err'),face=document.getElementById('face');
+  if(D&&localStorage.getItem('fid')){face.hidden=false;face.onclick=async()=>{err.textContent='';if(await faceOK()){L.hidden=true;render()}else err.textContent='ما نجحت البصمة. جرب مرة ثانية أو حط كلمة السر.'}}
   const tryIt=async()=>{err.textContent='لحظة...';go.disabled=true;
-    try{const raw=await derive(pw.value,ENC);D=await decrypt(ENC,raw);localStorage.setItem('bk',ub64(raw));L.hidden=true;render()}
+    try{const raw=await derive(pw.value,ENC);D=await decrypt(ENC,raw);localStorage.setItem('bk',ub64(raw));L.hidden=true;err.textContent='';render()}
     catch(e){err.textContent='كلمة السر غلط'}go.disabled=false};
   go.onclick=tryIt;pw.onkeydown=e=>{if(e.key==='Enter')tryIt()};
+}
+// auto update: new data or new app version when the app comes back to the screen
+let REG=null;
+async function refresh(){
+  try{const v=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(v.ok){const t=(await v.text()).trim();if(t&&t!==APPV){location.reload();return}}}catch(e){}
+  if(REG)REG.update().catch(()=>{});
+  const k=localStorage.getItem('bk');if(!D||!k)return;
+  try{const r=await fetch('data.enc?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const e=await r.json();if(e.ct===ENC.ct)return;ENC=e;D=await decrypt(ENC,b64(k));render()}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
+window.addEventListener('pageshow',e=>{if(e.persisted)refresh()});
+async function faceOffer(A){
+  if(localStorage.getItem('fid')||localStorage.getItem('fidno')||!(await canFace()))return;
+  const c=h('section','card');c.append(h('p',null,'تبي تفتح التطبيق ببصمة الوجه كل مرة بدل كلمة السر؟'));const r=h('div','row');r.style.marginTop='10px';
+  const y=h('button','fbtn','إيه، شغّلها');const n=h('button','chip','لا');
+  y.onclick=async()=>{if(await faceSetup()){c.replaceChildren(h('p',null,'تمام، من المرة الجاية بيفتح ببصمة الوجه.'))}else c.append(h('p','mut','ما اشتغلت. تأكد إن بصمة الوجه مفعلة في التلفون.'))};
+  n.onclick=()=>{localStorage.setItem('fidno','1');c.remove()};r.append(y,n);c.append(r);A.insertBefore(c,A.children[1]||null);
 }
 
 const st={month:null,year:null};
@@ -145,7 +172,7 @@ function render(){
   if(r==='arr')return arrView(A,v);
   if(r==='vac')return vacView(A,v);
   if(r==='con')return conView(A,v);
-  picker(A);
+  picker(A);faceOffer(A);
   const R=s.find(q=>q.month===st.month);
   flow(A,[['الإيجار المستلم',R.total_rent],['ناقص مصاريف المباني',R.building_expenses],['ناقص الاحتياطي في البنك',R.reserve],['ناقص سحوبات المالك',R.boss_expenses]],'صافي المدخول، '+ym(st.month),R.net_withdrawable);
   const x=X();
@@ -228,8 +255,8 @@ function detail(A,name){
   else vs.append(h('div','wait','بانتظار قيمة البناية'));
   A.append(vs);foot(A);
 }
-function foot(A){const ft=h('div','foot');ft.append(h('span','mut','آخر تحديث: '+D.updated));const lo=h('button',null,'قفل');lo.onclick=()=>{localStorage.removeItem('bk');location.reload()};ft.append(lo);A.append(ft)}
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+function foot(A){const ft=h('div','foot');ft.append(h('span','mut','آخر تحديث: '+D.updated));const lo=h('button',null,'قفل');lo.onclick=()=>{localStorage.removeItem('bk');localStorage.removeItem('fid');location.reload()};ft.append(lo);A.append(ft)}
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{REG=r}).catch(()=>{});
 start();
 </script>
 </body>
