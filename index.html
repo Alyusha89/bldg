@@ -86,13 +86,16 @@ const dmy=s=>{const[y,m,d]=String(s).split('-');return d?(+d+'/'+ +m+'/'+y):ym(s
 const h=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const ub64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
-const LBL={ewa:'كهرباء وماء',salary:'راتب الحارس',jamal_comm:'عمولة جمال',maintenance:'صيانة',receipt_book:'دفتر الإيصالات',lmra:'LMRA',tel:'تلفون',insurance:'تأمين المبنى',fire_alarm:'إنذار الحريق',lift_amc:'صيانة المصعد',baluwa:'بالوعة',rp_renewal:'تجديد RP'};
+const LBL={ewa:'كهرباء وماء',salary:'راتب الحارس',jamal_comm:'عمولة جمال',maintenance:'صيانة',receipt_book:'دفتر الإيصالات',lmra:'LMRA',tel:'تلفون',insurance:'تأمين المبنى',fire_alarm:'إنذار الحريق',lift_amc:'صيانة المصعد',baluwa:'بالوعة',rp_renewal:'تجديد RP',gov_fees:'رسوم حكومية ومحاكم',staff_leave:'إجازة وتذاكر العامل',broker:'عمولة دلال'};
+const LD=k=>{const x=D.extra||{};return !!(x.loaded||x[k+'_loaded'])};
+const NOLIST=b=>(D.extra&&D.extra.vacant_note&&['المنامة','الزبارة','الحد'].includes(b));
+const since=a=>a.since?': فاضية من '+ym(a.since):': فاضية';
 
 async function load(){const r=await fetch('data.enc?'+Date.now(),{cache:'no-store'}).catch(()=>null);if(r&&r.ok)return r.json();const c=await caches.match('data.enc');if(c)return c.json();throw new Error('no data')}
 async function decrypt(enc,raw){const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function derive(pw,enc){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(enc.salt),iterations:enc.iter,hash:'SHA-256'},base,256)}
 
-let D,ENC;const APPV='20261208154617';
+let D,ENC;const APPV='20261209125240';
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 async function faceOK(){const id=localStorage.getItem('fid');if(!id)return true;
   try{await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:b64(id)}],userVerification:'required',timeout:60000}});return true}catch(e){return false}}
@@ -150,7 +153,7 @@ function picker(A){
 }
 function list(sec,title,items,fmtItem,bad){
   sec.append(h('h3',null,title));
-  if(!X().loaded){sec.append(h('div','wait','بانتظار البيانات من رجين'));return}
+  if(!LD('vacant')){sec.append(h('div','wait','بانتظار البيانات من رجين'));return}
   if(!items.length){sec.append(h('div','it','ما في'));return}
   items.forEach(x=>sec.append(h('div','it'+(bad?' bad':''),fmtItem(x))));
 }
@@ -187,9 +190,9 @@ function render(){
   const x=X();
   const fs=h('section','card');fs.append(h('h2',null,'التنبيهات'));const fl=h('div','bl');
   const ar=x.arrears.reduce((a,q)=>a+(+q.amount||0),0);
-  const ab=bigBtn(fl,'المتأخرات'+(x.loaded&&x.arrears.length?' ('+x.arrears.length+' شقة)':''),x.loaded?fmt(ar)+' د.ب':'بانتظار البيانات',()=>go('arr'),false);if(x.loaded&&ar>0)ab.classList.add('red');
-  bigBtn(fl,'الشقق الفاضية',x.loaded?String(x.vacant.length)+' شقة':'بانتظار البيانات',()=>go('vac'),false);
-  CT.forEach(t=>{const cs=x.contracts.filter(c=>c.type===t);const cl=cs.map(c=>conCls(c.to));const b=bigBtn(fl,t,x.loaded?String(cs.length)+' عقد':'بانتظار البيانات',()=>go('con='+encodeURIComponent(t)),false);if(cl.includes('red'))b.classList.add('red');else if(cl.includes('org'))b.classList.add('org')});
+  const ab=bigBtn(fl,'المتأخرات'+(LD('arrears')&&x.arrears.length?' ('+x.arrears.length+' شقة)':''),LD('arrears')?fmt(ar)+' د.ب':'بانتظار البيانات',()=>go('arr'),false);if(LD('arrears')&&ar>0)ab.classList.add('red');
+  bigBtn(fl,'الشقق الفاضية',LD('vacant')?x.vacant.length+(x.vacant.length==1?' شقة':' شقق'):'بانتظار البيانات',()=>go('vac'),false);
+  CT.forEach(t=>{const cs=x.contracts.filter(c=>c.type===t);const cl=cs.map(c=>conCls(c.to));const b=bigBtn(fl,t,LD('contracts')?String(cs.length)+' عقد':'بانتظار البيانات',()=>go('con='+encodeURIComponent(t)),false);if(cl.includes('red'))b.classList.add('red');else if(cl.includes('org'))b.classList.add('org')});
   fs.append(fl);A.append(fs);
   foot(A);
 }
@@ -234,28 +237,28 @@ function yearView(A,y){
   Object.entries(g).sort((a,b)=>sum(b[1],'rent')-sum(a[1],'rent')).forEach(([n,rs])=>{const tr=h('tr');[n,fmt(sum(rs,'rent')),fmt(sum(rs,'total_expense')),fmt(sum(rs,'reserve')),fmt(sum(rs,'net'))].forEach(z=>tr.append(h('td',null,z)));tb.append(tr)});
   t.append(tb);const sc=h('div','scroll');sc.append(t);bs.append(sc);A.append(bs);foot(A);
 }
-function waitOr(A){if(!X().loaded){A.append(h('div','wait','بانتظار البيانات من رجين'));foot(A);return true}return false}
+function waitOr(A,k){if(!LD(k)){A.append(h('div','wait','بانتظار البيانات من رجين'));foot(A);return true}return false}
 function arrView(A,b){
   backBtn(A);const x=X();
   if(b){A.append(h('h2',null,'المتأخرات، '+b));const it=x.arrears.filter(a=>a.building===b);if(!it.length)A.append(h('div','it','ما في متأخرات'));it.forEach(a=>A.append(h('div','it bad','شقة '+a.unit+': متأخر '+a.months+(a.months==1?' شهر':' أشهر')+' = '+fmt(a.amount)+' دينار')));return foot(A)}
-  A.append(h('h2',null,'المتأخرات'));if(waitOr(A))return;
+  A.append(h('h2',null,'المتأخرات'));if(waitOr(A,'arrears'))return;
   const tot=x.arrears.reduce((a,q)=>a+(+q.amount||0),0);const hero=h('section','hero');hero.append(h('div','l','مجموع المتأخرات'),h('b',null,fmt(tot)));A.append(hero);
   const bl=h('div','bl');Object.entries(group(x.arrears,'building')).forEach(([n,rs])=>bigBtn(bl,n,fmt(rs.reduce((a,q)=>a+(+q.amount||0),0)),()=>go('arr='+encodeURIComponent(n)),true));
   if(!x.arrears.length)bl.append(h('div','it','ما في متأخرات'));A.append(bl);foot(A);
 }
 function vacView(A,b){
   backBtn(A);const x=X();
-  if(b){A.append(h('h2',null,'الشقق الفاضية، '+b));const it=x.vacant.filter(a=>a.building===b);if(!it.length)A.append(h('div','it','ما في شقق فاضية'));it.forEach(a=>A.append(h('div','it','شقة '+a.unit+': فاضية من '+ym(a.since))));return foot(A)}
-  A.append(h('h2',null,'الشقق الفاضية'));if(waitOr(A))return;
+  if(b){A.append(h('h2',null,'الشقق الفاضية، '+b));const it=x.vacant.filter(a=>a.building===b);if(!it.length)A.append(h('div','it','ما في شقق فاضية'));it.forEach(a=>A.append(h('div','it','شقة '+a.unit+since(a))));return foot(A)}
+  A.append(h('h2',null,'الشقق الفاضية'));if(waitOr(A,'vacant'))return;
   const hero=h('section','hero');hero.append(h('div','l','عدد الشقق الفاضية'),h('b',null,String(x.vacant.length)));A.append(hero);
   const bl=h('div','bl');Object.entries(group(x.vacant,'building')).forEach(([n,rs])=>bigBtn(bl,n,rs.length+(rs.length==1?' شقة':' شقق'),()=>go('vac='+encodeURIComponent(n)),false));
-  if(!x.vacant.length)bl.append(h('div','it','ما في شقق فاضية'));A.append(bl);foot(A);
+  if(!x.vacant.length)bl.append(h('div','it','ما في شقق فاضية'));A.append(bl);if(x.vacant_note)A.append(h('div','wait',x.vacant_note));foot(A);
 }
 function conItem(c,showB){const cls=conCls(c.to);const d=h('div','con '+cls);d.append(h('div','cn',(showB?c.building+'، ':'')+c.type+(c.company?' ('+c.company+')':'')));
   d.append(h('div',null,'من '+dmy(c.from)+' لين '+dmy(c.to)));if(c.cost)d.append(h('div',null,fmt(c.cost)+' دينار بالسنة'));
   if(cls)d.append(h('div','cw',cls==='red'?'ينتهي خلال شهر!':'ينتهي خلال 3 أشهر'));return d}
 function conView(A,t){
-  backBtn(A);A.append(h('h2',null,'عقود '+t));if(waitOr(A))return;
+  backBtn(A);A.append(h('h2',null,'عقود '+t));if(waitOr(A,'contracts'))return;
   const cs=X().contracts.filter(c=>c.type===t).sort((a,b)=>a.to.localeCompare(b.to));if(!cs.length)A.append(h('div','it','ما في عقود مسجلة'));cs.forEach(c=>A.append(conItem(c,true)));
   A.append(h('p','mut','برتقالي: باقي 3 أشهر أو أقل. أحمر: باقي شهر أو أقل.'));foot(A);
 }
@@ -265,15 +268,17 @@ function detail(A,name){
   if(!r){A.append(h('p',null,'ما في بيانات لهالبناية في '+ym(st.month)));return foot(A)}
   const rows=[['الإيجار',r.rent]];Object.keys(LBL).filter(k=>(+r[k]||0)>0).forEach(k=>rows.push([LBL[k],r[k]]));rows.push(['الاحتياطي 10%',r.reserve]);
   flow(A,rows,name+'، صافي المدخول '+ym(st.month),r.net);
-  const o=h('section','card');o.append(h('h2',null,'المتأخرات والشقق الفاضية'));
-  if(!x.loaded)o.append(h('div','wait','بانتظار البيانات من رجين'));
-  else{const ar=x.arrears.filter(a=>a.building===name),va=x.vacant.filter(a=>a.building===name);
-    if(!ar.length&&!va.length)o.append(h('div','it','ما في متأخرات ولا شقق فاضية'));
-    ar.forEach(a=>o.append(h('div','it bad','شقة '+a.unit+': متأخر '+a.months+(a.months==1?' شهر':' أشهر')+' = '+fmt(a.amount)+' دينار')));
-    va.forEach(a=>o.append(h('div','it','شقة '+a.unit+': فاضية من '+ym(a.since))))}
+  const o=h('section','card');o.append(h('h2',null,'المتأخرات'));
+  if(!LD('arrears'))o.append(h('div','wait','بانتظار البيانات من رجين'));
+  else{const ar=x.arrears.filter(a=>a.building===name);if(!ar.length)o.append(h('div','it','ما في متأخرات'));
+    ar.forEach(a=>o.append(h('div','it bad','شقة '+a.unit+': متأخر '+a.months+(a.months==1?' شهر':' أشهر')+' = '+fmt(a.amount)+' دينار')))}
   A.append(o);
+  const vq=h('section','card');vq.append(h('h2',null,'الشقق الفاضية'));
+  if(!LD('vacant')||NOLIST(name))vq.append(h('div','wait','بانتظار قائمة الشقق من رجين'));
+  else{const va=x.vacant.filter(a=>a.building===name);if(!va.length)vq.append(h('div','it','ما في شقق فاضية'));va.forEach(a=>vq.append(h('div','it','شقة '+a.unit+since(a))))}
+  A.append(vq);
   const c=h('section','card');c.append(h('h2',null,'العقود'));
-  if(!x.loaded)c.append(h('div','wait','بانتظار البيانات من رجين'));
+  if(!LD('contracts'))c.append(h('div','wait','بانتظار البيانات من رجين'));
   else{const cs=x.contracts.filter(q=>q.building===name).sort((a,b)=>a.to.localeCompare(b.to));if(!cs.length)c.append(h('div','it','ما في عقود مسجلة'));cs.forEach(q=>c.append(conItem(q,false)))}
   A.append(c);
   const v=(D.values.find(q=>q.building===name)||{}).value;const hist=D.buildings.filter(q=>q.building===name).sort((a,b)=>b.month.localeCompare(a.month));
