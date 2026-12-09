@@ -95,7 +95,7 @@ async function load(){const r=await fetch('data.enc?'+Date.now(),{cache:'no-stor
 async function decrypt(enc,raw){const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function derive(pw,enc){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(enc.salt),iterations:enc.iter,hash:'SHA-256'},base,256)}
 
-let D,ENC;const APPV='20261209125240';
+let D,ENC;const APPV='20261209140427';
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 async function faceOK(){const id=localStorage.getItem('fid');if(!id)return true;
   try{await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:b64(id)}],userVerification:'required',timeout:60000}});return true}catch(e){return false}}
@@ -138,7 +138,7 @@ async function faceOffer(A){
   n.onclick=()=>{localStorage.setItem('fidno','1');c.remove()};r.append(y,n);c.append(r);A.insertBefore(c,A.children[1]||null);
 }
 
-const st={month:null,year:null};
+const st={month:null,year:null,ay:null};
 window.addEventListener('hashchange',()=>{if(D)render()});
 const S=()=>D.summary.slice().sort((a,b)=>a.month.localeCompare(b.month));
 const X=()=>D.extra||{arrears:[],vacant:[],contracts:[]};
@@ -207,25 +207,23 @@ function rentView(A){
   foot(A);
 }
 function allView(A){
-  const s=S();const x=X();const T=k=>+s.reduce((a,q)=>a+(+q[k]||0),0).toFixed(3);
-  const from=ym(s[0].month),to=ym(s[s.length-1].month);
-  flow(A,[['الإيجار المستلم',T('total_rent')],['ناقص مصاريف المباني',T('building_expenses')],['ناقص الاحتياطي في البنك',T('reserve')],['ناقص سحوبات المالك',T('boss_expenses')]],'صافي المدخول، '+(from===to?from:'من '+from+' لين '+to),T('net_withdrawable'));
-  const Y=years();const ys=h('section','card');ys.append(h('h2',null,'كل سنة'));const yl=h('div','bl');
-  Object.values(Y).sort((a,b)=>b.y.localeCompare(a.y)).forEach(o=>{const b=h('button','bb yb');b.append(h('span','n',o.y+(o.n<12?' ('+o.n+(o.n==1?' شهر':' أشهر')+')':'')));
-    const g=h('span','yg');g.append(h('span',null,'المدخول '+fmt(+o.rent.toFixed(3))),h('span',null,'المصاريف '+fmt(+o.exp.toFixed(3))),h('span','yn','الصافي '+fmt(+o.net.toFixed(3))));b.append(g);b.onclick=()=>go('y='+o.y);yl.append(b)});
-  ys.append(yl);A.append(ys);
-  const bs=h('section','card');bs.append(h('h2',null,'البنايات، كل الفترة'));
-  const g=group(D.buildings,'building');const sum=(rs,f)=>+rs.reduce((a,q)=>a+(+q[f]||0),0).toFixed(3);
+  const Y=years();const ks=Object.keys(Y).sort().reverse();
+  if(!st.ay||!Y[st.ay])st.ay=ks[0];const y=st.ay,o=Y[y];
+  const pick=h('section','card');const yr=h('div','yrow');ks.forEach(k=>{const b=h('button','chip'+(k===y?' on':''),k);b.onclick=()=>{st.ay=k;render()};yr.append(b)});pick.append(yr);A.append(pick);
+  flow(A,[['الإيجار المستلم',+o.rent.toFixed(3)],['ناقص مصاريف المباني',+o.exp.toFixed(3)],['ناقص الاحتياطي في البنك',+o.res.toFixed(3)],['ناقص سحوبات المالك',+o.boss.toFixed(3)]],'صافي المدخول، سنة '+y+(o.n<12?' ('+o.n+' أشهر)':''),+o.net.toFixed(3));
+  const bs=h('section','card');bs.append(h('h2',null,'البنايات، سنة '+y));
+  const g=group(D.buildings.filter(q=>q.month.startsWith(y)),'building');const sum=(rs,f)=>+rs.reduce((a,q)=>a+(+q[f]||0),0).toFixed(3);
   Object.entries(g).sort((a,b)=>sum(b[1],'rent')-sum(a[1],'rent')).forEach(([n,rs])=>{
     const c=h('div','con');c.append(h('div','cn',n));
     const r1=h('div','fr');r1.append(h('span',null,'الإيجار'),h('b',null,fmt(sum(rs,'rent'))));
     const r2=h('div','fr');r2.append(h('span',null,'صافي المدخول'),h('b',null,fmt(sum(rs,'net'))));
     const v=(D.values.find(q=>q.building===n)||{}).value;const r3=h('div','fr');
-    if(v){const months=new Set(rs.map(q=>q.month)).size;r3.append(h('span',null,'العائد السنوي'),h('b',null,(sum(rs,'rent')/months*12/v*100).toFixed(1)+'%'))}
+    if(v)r3.append(h('span',null,'العائد السنوي'),h('b',null,yld(rs,v)));
     else r3.append(h('span',null,'العائد'),h('span','mut','بانتظار قيمة البناية'));
     c.append(r1,r2,r3);bs.append(c)});
   A.append(bs);foot(A);
 }
+const yld=(rs,v)=>(rs.reduce((a,q)=>a+(+q.rent||0),0)/new Set(rs.map(q=>q.month)).size*12/v*100).toFixed(1)+'%';
 function years(){const Y={};S().forEach(r=>{const y=r.month.slice(0,4);const o=Y[y]||(Y[y]={y,n:0,rent:0,exp:0,res:0,boss:0,net:0});o.n++;o.rent+=+r.total_rent||0;o.exp+=+r.building_expenses||0;o.res+=+r.reserve||0;o.boss+=+r.boss_expenses||0;o.net+=+r.net_withdrawable||0});return Y}
 function yearView(A,y){
   backBtn(A);const o=years()[y];if(!o){A.append(h('p',null,'ما في بيانات لسنة '+y));return foot(A)}
@@ -283,7 +281,7 @@ function detail(A,name){
   A.append(c);
   const v=(D.values.find(q=>q.building===name)||{}).value;const hist=D.buildings.filter(q=>q.building===name).sort((a,b)=>b.month.localeCompare(a.month));
   const vs=h('section','card');vs.append(h('h2',null,'القيمة والعائد'));
-  if(v){const avg=hist.reduce((a,q)=>a+(+q.rent||0),0)/hist.length;const d=h('div','fr');d.append(h('span',null,'قيمة البناية'),h('b',null,fmt(v)));vs.append(d);const e=h('div','fr');e.append(h('span',null,'العائد إلى اليوم'),h('b',null,(avg*12/v*100).toFixed(2)+'%'));vs.append(e)}
+  if(v){const yr=st.year;const hy=hist.filter(q=>q.month.startsWith(yr));const d=h('div','fr');d.append(h('span',null,'قيمة البناية'),h('b',null,fmt(v)));vs.append(d);if(hy.length){const e=h('div','fr');e.append(h('span',null,'العائد السنوي '+yr),h('b',null,yld(hy,v)));vs.append(e)}}
   else vs.append(h('div','wait','بانتظار قيمة البناية'));
   A.append(vs);foot(A);
 }
