@@ -95,7 +95,7 @@ async function load(){const r=await fetch('data.enc?'+Date.now(),{cache:'no-stor
 async function decrypt(enc,raw){const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function derive(pw,enc){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(enc.salt),iterations:enc.iter,hash:'SHA-256'},base,256)}
 
-let D,ENC;const APPV='20261210123938';
+let D,ENC;const APPV='20261210124628';
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 async function faceOK(){const id=localStorage.getItem('fid');if(!id)return true;
   try{await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:b64(id)}],userVerification:'required',timeout:60000}});return true}catch(e){return false}}
@@ -159,7 +159,7 @@ function list(sec,title,items,fmtItem,bad){
 }
 const CT=['تأمين المبنى','صيانة المصعد','إنذار الحريق'];
 const mLeft=to=>{const n=new Date();const[y,m,d]=to.split('-').map(Number);return (new Date(y,m-1,d||1)-n)/(864e5*30.4)};
-const conCls=to=>{const k=mLeft(to);return k<=1?'red':(k<=3?'org':'')};
+const conCls=to=>{const k=mLeft(to);return k<=1?'red':(k<=2?'org':'')};
 const go=hs=>{location.hash=hs};
 const backBtn=A=>{const b=h('button','back','‹ رجوع');b.onclick=()=>{history.length>1?history.back():go('')};A.append(b)};
 const route=()=>{const x=location.hash.slice(1);const i=x.indexOf('=');return i<0?[x,'']:[x.slice(0,i),decodeURIComponent(x.slice(i+1))]};
@@ -254,11 +254,11 @@ function vacView(A,b){
 }
 function conItem(c,showB){const cls=conCls(c.to);const d=h('div','con '+cls);const bn=c.block?c.building.split(' ')[0]+' '+c.block:c.building;d.append(h('div','cn',showB?bn:(c.type+(c.block?'، '+c.block:''))));
   d.append(h('div',null,c.from?'من '+dmy(c.from)+' لين '+dmy(c.to):'ينتهي '+dmy(c.to)));if(c.cost)d.append(h('div',null,fmt(c.cost)+' دينار بالسنة'));
-  if(cls)d.append(h('div','cw',mLeft(c.to)<0?'انتهى!':(cls==='red'?'ينتهي خلال شهر!':'ينتهي خلال 3 أشهر')));return d}
+  if(cls)d.append(h('div','cw',mLeft(c.to)<0?'انتهى!':(cls==='red'?'ينتهي خلال شهر!':'ينتهي خلال شهرين')));return d}
 function conView(A,t){
   backBtn(A);A.append(h('h2',null,'عقود '+t));if(waitOr(A,'contracts'))return;
   const cs=X().contracts.filter(c=>c.type===t).sort((a,b)=>a.to.localeCompare(b.to));if(!cs.length)A.append(h('div','it','ما في عقود مسجلة'));cs.forEach(c=>A.append(conItem(c,true)));
-  A.append(h('p','mut','برتقالي: باقي 3 أشهر أو أقل. أحمر: باقي شهر أو أقل.'));foot(A);
+  A.append(h('p','mut','برتقالي: باقي شهرين أو أقل. أحمر: باقي شهر أو أقل.'));foot(A);
 }
 function detail(A,name){
   backBtn(A);const x=X();
@@ -285,7 +285,7 @@ function detail(A,name){
   else vs.append(h('div','wait','بانتظار قيمة البناية'));
   A.append(vs);foot(A);
 }
-function foot(A){const ft=h('div','foot');ft.append(h('span','mut','آخر تحديث: '+D.updated));const lo=h('button',null,'قفل');lo.onclick=()=>{localStorage.removeItem('bk');localStorage.removeItem('fid');localStorage.removeItem('fidno');location.reload()};ft.append(lo);A.append(ft)}
+function foot(A){const ft=h('div','foot');ft.append(h('span','mut','آخر تحديث: '+D.updated));A.append(ft)}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{REG=r}).catch(()=>{});
 start();
 </script>
