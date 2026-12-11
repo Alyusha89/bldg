@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <title>بنايات الشاهين</title>
 <style>
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation}input,select,textarea{font-size:16px}[hidden]{display:none!important}
 html,body{margin:0;background:#FAF7F2;color:#2B241E;font-family:-apple-system,"SF Arabic","Geeza Pro",Tahoma,sans-serif;-webkit-text-size-adjust:100%}
 body{padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 110px)}
 #tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);background:#fff;border-top:2px solid #7D6450;z-index:5}
@@ -95,7 +95,7 @@ async function load(){const r=await fetch('data.enc?'+Date.now(),{cache:'no-stor
 async function decrypt(enc,raw){const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function derive(pw,enc){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(enc.salt),iterations:enc.iter,hash:'SHA-256'},base,256)}
 
-let D,ENC;const APPV='20261210124628';
+let D,ENC;const APPV='20261211065510';
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 async function faceOK(){const id=localStorage.getItem('fid');if(!id)return true;
   try{await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:b64(id)}],userVerification:'required',timeout:60000}});return true}catch(e){return false}}
@@ -287,6 +287,7 @@ function detail(A,name){
 }
 function foot(A){const ft=h('div','foot');ft.append(h('span','mut','آخر تحديث: '+D.updated));A.append(ft)}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{REG=r}).catch(()=>{});
+document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('gesturechange',e=>e.preventDefault());
 start();
 </script>
 </body>
