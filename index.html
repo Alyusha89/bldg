@@ -65,6 +65,16 @@ th{font-size:15px;color:#6E645B;background:#FAF7F2}td:first-child{font-weight:70
 #err{color:#B3261E;font-size:17px;min-height:1.4em}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .foot button{font:inherit;font-size:16px;background:none;border:1px solid #D9CBB9;border-radius:10px;padding:8px 14px;color:#6E645B}
+@media (min-width:820px){
+.wrap{max-width:1040px;font-size:20px;gap:20px}
+.bl{grid-template-columns:1fr 1fr}
+.mgrid{grid-template-columns:repeat(6,1fr)}.mgrid .chip{font-size:18px}
+.hero b{font-size:58px}.fr b{font-size:28px}
+.card:has(> .con){display:grid;grid-template-columns:1fr 1fr;gap:12px}.card:has(> .con)>h2,.card:has(> .con)>.wait,.card:has(> .con)>.mut{grid-column:1/-1}
+.card:has(> .con) .con{margin:0}
+#tabs{padding-left:max(14px,calc(50vw - 520px));padding-right:max(14px,calc(50vw - 520px))}
+#tabs button{font-size:22px;min-height:64px}
+}
 </style>
 </head>
 <body>
@@ -95,7 +105,7 @@ async function load(){const r=await fetch('data.enc?'+Date.now(),{cache:'no-stor
 async function decrypt(enc,raw){const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function derive(pw,enc){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(enc.salt),iterations:enc.iter,hash:'SHA-256'},base,256)}
 
-let D,ENC;const APPV='20261211065510';
+let D,ENC;const APPV='20261211083842';
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 async function faceOK(){const id=localStorage.getItem('fid');if(!id)return true;
   try{await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:b64(id)}],userVerification:'required',timeout:60000}});return true}catch(e){return false}}
